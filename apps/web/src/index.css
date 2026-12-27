@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+@theme inline {
+  --color-background: #f3f6f3;
+  --color-foreground: #132e26;
+  --color-card: white;
+  --color-card-foreground: var(--color-foreground);
+  --color-border: #dde6df;
+  --color-muted-foreground: #52665f;
+  --color-primary: #116746;
+  --color-primary-foreground: white;
+}
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
