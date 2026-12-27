@@ -9,7 +9,16 @@ test('reject missing or invalid database URL and invalid port', () => {
     { DATABASE_URL: 'https://wrong' },
     { DATABASE_URL: 'postgres://localhost/db', PORT: '65536' },
   ])
-    assert.equal(environment.safeParse(env).success, false)
+    assert.equal(
+      environment.safeParse({
+        BETTER_AUTH_SECRET: globalThis.crypto.randomUUID(),
+        FRONTEND_URL: 'https://example.test',
+        BETTER_AUTH_URL: 'https://example.test',
+        PORT: '3100',
+        ...env,
+      }).success,
+      false,
+    )
 })
 test('readiness depends on database and hides errors', async () => {
   const health = new HealthController({
@@ -31,7 +40,11 @@ test('readiness depends on database and hides errors', async () => {
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from '../dist/app.module.js'
 test('Nest wires health probes with PostgreSQL unavailable', async () => {
+  process.env.BETTER_AUTH_URL = 'https://example.test'
+  process.env.FRONTEND_URL = process.env.BETTER_AUTH_URL
+  process.env.PORT = '3100'
   process.env.DATABASE_URL = 'postgresql://127.0.0.1:1/reserver'
+  process.env.BETTER_AUTH_SECRET = globalThis.crypto.randomUUID()
   const app = await NestFactory.create(AppModule, {
     logger: false,
     abortOnError: false,

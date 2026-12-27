@@ -6,3 +6,170 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id            String        @id
+  name          String
+  email         String        @unique
+  emailVerified Boolean       @default(false)
+  image         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  reservations  Reservation[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+enum FieldStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  REJECTED
+}
+
+model City {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String  @unique
+  slug     String  @unique
+  isActive Boolean
+  fields   Field[]
+
+  @@map("city")
+}
+
+model Sport {
+  id     String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name   String  @unique
+  fields Field[]
+
+  @@map("sport")
+}
+
+model Field {
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String
+  description         String
+  address             String
+  imageUrl            String
+  playerCapacity      Int
+  isIndoor            Boolean
+  status              FieldStatus
+  slotDurationMinutes Int
+  cityId              String          @db.Uuid
+  sportId             String          @db.Uuid
+  createdAt           DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime        @updatedAt @db.Timestamptz(3)
+  city                City            @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  sport               Sport           @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  schedules           FieldSchedule[]
+  closures            FieldClosure[]
+  reservations        Reservation[]
+
+  @@index([cityId, sportId, status])
+  @@index([sportId, status])
+  @@map("field")
+}
+
+/// Local wall-clock minutes in Africa/Casablanca. SQL checks enforce the bounds.
+model FieldSchedule {
+  fieldId       String  @db.Uuid
+  /// ISO weekday, Monday = 1 through Sunday = 7.
+  dayOfWeek     Int
+  openingMinute Int
+  /// 1440 represents midnight at the end of the day.
+  closingMinute Int
+  isActive      Boolean
+  field         Field   @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+
+  @@id([fieldId, dayOfWeek])
+  @@map("field_schedule")
+}
+
+model FieldClosure {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fieldId   String   @db.Uuid
+  startAt   DateTime @db.Timestamptz(3)
+  endAt     DateTime @db.Timestamptz(3)
+  reason    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  field     Field    @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+
+  @@index([fieldId, startAt])
+  @@map("field_closure")
+}
+
+/// The SQL migration excludes overlapping pending and confirmed bookings per field.
+model Reservation {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String
+  fieldId     String            @db.Uuid
+  startAt     DateTime          @db.Timestamptz(3)
+  endAt       DateTime          @db.Timestamptz(3)
+  status      ReservationStatus @default(CONFIRMED)
+  note        String?
+  cancelledAt DateTime?         @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  field       Field             @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+
+  @@index([userId, startAt])
+  @@index([fieldId, startAt])
+  @@map("reservation")
+}
